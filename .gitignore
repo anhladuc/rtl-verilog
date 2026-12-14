@@ -1,0 +1,7 @@
+# Compiled Icarus Verilog & waveform outputs
+*.vvp
+*.vcd
+*.log
+__pycache__/
+*.pyc
+.DS_Store
