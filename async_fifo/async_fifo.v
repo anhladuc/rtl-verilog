@@ -1,83 +1,59 @@
 `timescale 1ns/1ps
 
-// Top-level Asynchronous FIFO (Cummings SNUG 2002 architecture)
-module async_fifo #(
-    parameter DATA_WIDTH = 8,
-    parameter ADDR_WIDTH = 3
-) (
-    // Write clock domain
-    input  wire                  wclk,
-    input  wire                  wrst_n,
-    input  wire                  winc,
-    input  wire [DATA_WIDTH-1:0] wdata,
-    output wire                  wfull,
-
-    // Read clock domain
-    input  wire                  rclk,
-    input  wire                  rrst_n,
-    input  wire                  rinc,
-    output wire [DATA_WIDTH-1:0] rdata,
-    output wire                  rempty
+module async_fifo(
+  input wr_clk, wr_rst, wr_en,
+  input [7:0] din,
+  output full,
+  input rd_clk, rd_rst, rd_en,
+  output [7:0] dout,
+  output empty
 );
-    wire [ADDR_WIDTH-1:0] waddr;
-    wire [ADDR_WIDTH-1:0] raddr;
-    wire [ADDR_WIDTH:0]   wptr;
-    wire [ADDR_WIDTH:0]   rptr;
-    wire [ADDR_WIDTH:0]   wq2_rptr;
-    wire [ADDR_WIDTH:0]   rq2_wptr;
+  wire [2:0] wr_addr, rd_addr;
+  wire [3:0] wr_gray, rd_gray;
+  wire [3:0] wq2_rptr, rq2_wptr;
 
-    sync_r2w #(
-        .ADDR_WIDTH(ADDR_WIDTH)
-    ) u_sync_r2w (
-        .wclk     (wclk),
-        .wrst_n   (wrst_n),
-        .rptr     (rptr),
-        .wq2_rptr (wq2_rptr)
-    );
+  fifo_mem u_mem(
+    .wr_clk(wr_clk),
+    .wr_en(wr_en),
+    .full(full),
+    .wr_addr(wr_addr),
+    .rd_addr(rd_addr),
+    .din(din),
+    .dout(dout)
+  );
 
-    sync_w2r #(
-        .ADDR_WIDTH(ADDR_WIDTH)
-    ) u_sync_w2r (
-        .rclk     (rclk),
-        .rrst_n   (rrst_n),
-        .wptr     (wptr),
-        .rq2_wptr (rq2_wptr)
-    );
+  // Dong bo con tro doc sang mien ghi va nguoc lai
+  sync_2ff u_sync_r2w(
+    .clk(wr_clk),
+    .rst(wr_rst),
+    .d_in(rd_gray),
+    .d_out(wq2_rptr)
+  );
 
-    fifo_mem #(
-        .DATA_WIDTH(DATA_WIDTH),
-        .ADDR_WIDTH(ADDR_WIDTH)
-    ) u_fifo_mem (
-        .wclk   (wclk),
-        .wclken (winc),
-        .wfull  (wfull),
-        .waddr  (waddr),
-        .wdata  (wdata),
-        .raddr  (raddr),
-        .rdata  (rdata)
-    );
+  sync_2ff u_sync_w2r(
+    .clk(rd_clk),
+    .rst(rd_rst),
+    .d_in(wr_gray),
+    .d_out(rq2_wptr)
+  );
 
-    wptr_full #(
-        .ADDR_WIDTH(ADDR_WIDTH)
-    ) u_wptr_full (
-        .wclk     (wclk),
-        .wrst_n   (wrst_n),
-        .winc     (winc),
-        .wq2_rptr (wq2_rptr),
-        .wfull    (wfull),
-        .waddr    (waddr),
-        .wptr     (wptr)
-    );
+  wptr_full u_wptr_full(
+    .wr_clk(wr_clk),
+    .wr_rst(wr_rst),
+    .wr_en(wr_en),
+    .wq2_rptr(wq2_rptr),
+    .full(full),
+    .wr_addr(wr_addr),
+    .wr_gray(wr_gray)
+  );
 
-    rptr_empty #(
-        .ADDR_WIDTH(ADDR_WIDTH)
-    ) u_rptr_empty (
-        .rclk     (rclk),
-        .rrst_n   (rrst_n),
-        .rinc     (rinc),
-        .rq2_wptr (rq2_wptr),
-        .rempty   (rempty),
-        .raddr    (raddr),
-        .rptr     (rptr)
-    );
+  rptr_empty u_rptr_empty(
+    .rd_clk(rd_clk),
+    .rd_rst(rd_rst),
+    .rd_en(rd_en),
+    .rq2_wptr(rq2_wptr),
+    .empty(empty),
+    .rd_addr(rd_addr),
+    .rd_gray(rd_gray)
+  );
 endmodule

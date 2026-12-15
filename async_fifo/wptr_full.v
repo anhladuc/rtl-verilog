@@ -1,39 +1,32 @@
 `timescale 1ns/1ps
 
-// Write pointer (Binary + Gray) and Full flag generation
-module wptr_full #(
-    parameter ADDR_WIDTH = 3
-) (
-    input  wire                  wclk,
-    input  wire                  wrst_n,
-    input  wire                  winc,
-    input  wire [ADDR_WIDTH:0]   wq2_rptr,
-    output reg                   wfull,
-    output wire [ADDR_WIDTH-1:0] waddr,
-    output reg  [ADDR_WIDTH:0]   wptr
+module wptr_full(
+  input wr_clk, wr_rst, wr_en,
+  input [3:0] wq2_rptr,
+  output reg full,
+  output [2:0] wr_addr,
+  output reg [3:0] wr_gray
 );
-    reg  [ADDR_WIDTH:0] wbin;
-    wire [ADDR_WIDTH:0] wgray_next;
-    wire [ADDR_WIDTH:0] wbin_next;
-    wire                wfull_val;
+  reg [3:0] wr_bin;
+  wire [3:0] wr_bin_next, wr_gray_next;
+  wire full_next;
 
-    assign waddr      = wbin[ADDR_WIDTH-1:0];
-    assign wbin_next  = wbin + {{ADDR_WIDTH{1'b0}}, (winc & ~wfull)};
-    assign wgray_next = (wbin_next >> 1) ^ wbin_next;
+  assign wr_addr = wr_bin[2:0];
+  assign wr_bin_next = wr_bin + (wr_en && !full);
+  assign wr_gray_next = (wr_bin_next >> 1) ^ wr_bin_next;
 
-    // Full when MSB and MSB-1 differ, remaining lower bits match
-    assign wfull_val  = (wgray_next == {~wq2_rptr[ADDR_WIDTH:ADDR_WIDTH-1],
-                                        wq2_rptr[ADDR_WIDTH-2:0]});
+  // Day khi 2 bit cao dao nhau va 2 bit thap bang nhau
+  assign full_next = (wr_gray_next == {~wq2_rptr[3:2], wq2_rptr[1:0]});
 
-    always @(posedge wclk or negedge wrst_n) begin
-        if (!wrst_n) begin
-            wbin  <= {(ADDR_WIDTH+1){1'b0}};
-            wptr  <= {(ADDR_WIDTH+1){1'b0}};
-            wfull <= 1'b0;
-        end else begin
-            wbin  <= wbin_next;
-            wptr  <= wgray_next;
-            wfull <= wfull_val;
-        end
+  always @(posedge wr_clk or posedge wr_rst) begin
+    if (wr_rst) begin
+      wr_bin <= 4'b0;
+      wr_gray <= 4'b0;
+      full <= 1'b0;
+    end else begin
+      wr_bin <= wr_bin_next;
+      wr_gray <= wr_gray_next;
+      full <= full_next;
     end
+  end
 endmodule
